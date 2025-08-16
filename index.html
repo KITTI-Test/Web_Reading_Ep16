@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Text to Speech Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 15px;
+            text-align: center;
+            -webkit-text-size-adjust: 100%;
+        }
+        #header-image {
+            max-width: 100%;
+            height: auto;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: opacity 0.5s ease;
+        }
+        #textBox {
+            width: calc(100% - 20px);
+            height: 150px;
+            margin: 15px 0;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+            display: none; /* Hide by default */
+        }
+        #controls {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        select, button {
+            padding: 8px 12px;
+            font-size: 14px;
+            border-radius: 5px;
+            min-width: 120px;
+        }
+        button {
+            white-space: nowrap;
+        }
+        input[type="range"] {
+            width: 120px;
+        }
+        .word-span {
+            white-space: pre-wrap;
+            cursor: pointer;
+            transition: background-color 0.1s, color 0.1s;
+            padding: 8px 4px; /* ใหญ่ขึ้นสำหรับนิ้ว */
+            border-radius: 3px;
+            font-size: 16px;
+            line-height: 1.5;
+            min-height: 30px; /* เพิ่มพื้นที่สัมผัส */
+            touch-action: manipulation; /* ป้องกันดีเลย์จากการ Double-Tap */
+            user-select: none; /* ป้องกันเลือกข้อความเมื่อกด */
+        }
+        .word-span:active, .word-span.active, .word-span-tapped {
+            color: #d32f2f;
+            font-weight: bold;
+            background-color: #ffeb3b;
+            text-shadow: none;
+        }
+        .word-span.active, .word-span-tapped {
+            box-shadow: 0 0 0 1px #d32f2f;
+        }
+        #displayText {
+            text-align: left;
+            margin: 15px 0;
+            padding: 12px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            min-height: 100px;
+            line-height: 1.6;
+            font-size: 16px;
+            width: calc(100% - 24px);
+            box-sizing: border-box;
+        }
+        #convertBtn, #readAllBtn, #stopResumeBtn {
+            padding: 12px 10px;
+            font-size: 14px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px 2px;
+            width: calc(50% - 10px);
+            max-width: 160px;
+            min-width: 120px;
+        }
+        #convertBtn {
+            background-color: #4CAF50;
+            display: none; /* Hide by default */
+        }
+        #convertBtn:hover {
+            background-color: #45a049;
+        }
+        #readAllBtn {
+            background-color: #2196F3;
+        }
+        #readAllBtn:hover {
+            background-color: #0b7dda;
+        }
+        #stopResumeBtn {
+            background-color: #f44336;
+        }
+        #stopResumeBtn:hover {
+            background-color: #d32f2f;
+        }
+        #stopResumeBtn.resume {
+            background-color: #4CAF50;
+        }
+        #translationBox {
+            width: calc(100% - 20px);
+            height: 150px;
+            margin: 15px 0;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            text-align: left;
+            background-color: #f9f9f9;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+        .translation-entry {
+            margin-bottom: 5px;
+            padding: 3px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 15px;
+        }
+        .translation-original {
+            font-weight: bold;
+            color: #333;
+        }
+        .translation-result {
+            color: #555;
+            margin-left: 10px;
+        }
+        .button-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            align-items: center;
+            gap: 10px;
+        }
+        .read-buttons {
+            display: flex;
+            flex-wrap: nowrap;
+            justify-content: center;
+            gap: 5px;
+            width: 100%;
+            max-width: 400px;
+        }
+        #storySelector {
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 15px;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0,0,0,.3);
+            border-radius: 50%;
+            border-top-color: #000;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        @media (min-width: 480px) {
+            .button-container {
+                flex-direction: row;
+                justify-content: center;
+            }
+            #convertBtn, #readAllBtn, #stopResumeBtn {
+                width: auto;
+                padding: 12px 20px;
+                font-size: 16px;
+            }
+            #controls {
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .control-group {
+                width: auto;
+                justify-content: center;
+            }
+            .read-buttons {
+                flex-direction: row;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- เพิ่มรูปภาพที่ส่วนบนของหน้าเว็บ -->
+    <img id="header-image" src="http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Game1/Dog.jpg" alt="Header Image">
+    
+    <select id="storySelector">
+        <option value="">Loading stories...</option>
+    </select>
+    
+    <div id="textContainer">
+        <textarea id="textBox" placeholder="Enter text here to convert to speech..."></textarea>
+    </div>
+    <div class="button-container">
+        <div class="read-buttons">
+            <button id="readAllBtn">Read All Text</button>
+            <button id="stopResumeBtn" style="display: none;">Stop Reading</button>
+        </div>
+        <button id="convertBtn">Convert Text</button>
+    </div>
+    <div id="displayText"></div>
+    <div id="translationBox" placeholder="Translations will appear here..."></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const textBox = document.getElementById('textBox');
+            const convertBtn = document.getElementById('convertBtn');
+            const readAllBtn = document.getElementById('readAllBtn');
+            const stopResumeBtn = document.getElementById('stopResumeBtn');
+            const displayText = document.getElementById('displayText');
+            const translationBox = document.getElementById('translationBox');
+            const storySelector = document.getElementById('storySelector');
+            const headerImage = document.getElementById('header-image');
+            
+            let speechSynthesis = window.speechSynthesis;
+            let voices = [];
+            let wordSpans = [];
+            let currentHighlight = null;
+            let lastSpokenTime = 0;
+            const DEBOUNCE_TIME = 2; // milliseconds
+            let isReadingAll = false;
+            let currentWordIndex = 0;
+            let davidVoice = null;
+            let stories = [];
+            let isPaused = false;
+            let currentUtterance = null;
+            let pausePosition = 0;
+            let pauseWordIndex = 0;
+            
+            // Array of 5 image URLs
+            const IMAGE_URLS = [
+                'http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Gr1/Market.jpg',
+                'http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Gr1/Market.jpg',
+                'http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Gr1/Market.jpg',
+                'http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Gr1/Market.jpg',
+                'http://cdn.jsdelivr.net/gh/KITTI-Test/Picture_Gr1/Market.jpg'
+            ];
+            let currentImageIndex = 0;
+            
+            // URL ของไฟล์ JSON บน GitHub (เปลี่ยนเป็น URL ของคุณ)
+            const STORIES_JSON_URL = 'https://raw.githubusercontent.com/KITTI-Test/Json_Reading_EP16/refs/heads/main/Data.json';
+            
+            // ฟังก์ชันโหลดข้อมูลจาก GitHub
+            async function loadStoriesFromGitHub() {
+                try {
+                    // แสดงสถานะกำลังโหลด
+                    storySelector.innerHTML = '<option value="">Loading stories...</option>';
+                    
+                    const response = await fetch(STORIES_JSON_URL);
+                    
+                    if (!response.ok) {
+                        throw new Error('Failed to load stories');
+                    }
+                    
+                    stories = await response.json();
+                    
+                    // ปรับปรุง dropdown เมื่อโหลดเสร็จ
+                    populateStorySelector();
+                    
+                    // โหลดเรื่องแรกโดยอัตโนมัติ
+                    if (stories.length > 0) {
+                        storySelector.value = "0";
+                        loadSelectedStory();
+                    }
+                } catch (error) {
+                    console.error("Error loading stories:", error);
+                    storySelector.innerHTML = '<option value="">Error loading stories</option>';
+                    // ตั้งค่า stories เป็น array ว่างเพื่อป้องกัน error
+                    stories = [];
+                }
+            }
+            
+            // Populate story selector dropdown
+            function populateStorySelector() {
+                storySelector.innerHTML = '<option value="">Select a story...</option>';
+                
+                stories.forEach((story, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = story.title;
+                    storySelector.appendChild(option);
+                });
+            }
+            
+            // Load selected story
+            function loadSelectedStory() {
+                const selectedIndex = storySelector.value;
+                if (selectedIndex === "") {
+                    textBox.value = "";
+                    return;
+                }
+                
+                const selectedStory = stories[selectedIndex];
+                textBox.value = selectedStory.content;
+                
+                // Hide the textBox and convert button when a story is selected
+                textBox.style.display = 'none';
+                convertBtn.style.display = 'none';
+                
+                // Clear previous translations and highlights
+                translationBox.innerHTML = "";
+                displayText.innerHTML = "";
+                
+                // Reset to first image when new story is loaded
+                currentImageIndex = 0;
+                headerImage.src = IMAGE_URLS[currentImageIndex];
+                
+                // Automatically convert the text
+                createWordSpans(textBox.value);
+            }
+            
+            // Change to next image
+            function changeImage() {
+                currentImageIndex = (currentImageIndex + 1) % IMAGE_URLS.length;
+                headerImage.style.opacity = 0;
+                setTimeout(() => {
+                    headerImage.src = IMAGE_URLS[currentImageIndex];
+                    headerImage.style.opacity = 1;
+                }, 500);
+            }
+            
+            // Initialize the app
+            function init() {
+                // โหลดข้อมูลจาก GitHub
+                loadStoriesFromGitHub();
+                
+                // Add event listener for story selection change
+                storySelector.addEventListener('change', loadSelectedStory);
+                
+                // Set initial image
+                headerImage.src = IMAGE_URLS[currentImageIndex];
+                headerImage.onerror = function() {
+                    console.error("Failed to load header image");
+                    headerImage.style.display = 'none';
+                };
+            }
+            
+            // Debounce function
+            function debounce(func, wait) {
+                let timeout;
+                return function(...args) {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => func.apply(this, args), wait);
+                };
+            }
+            
+            // Load available voices and find Microsoft David
+            function loadVoices() {
+                voices = speechSynthesis.getVoices();
+                
+                // Find Microsoft David voice
+                davidVoice = voices.find(voice => 
+                    voice.name.includes('Microsoft David') || 
+                    (voice.lang === 'en-US' && voice.name.includes('David'))
+                );
+                
+                // If David not found, use first English voice as fallback
+                if (!davidVoice) {
+                    davidVoice = voices.find(voice => voice.lang.startsWith('en-'));
+                }
+                
+                // If still no voice, use whatever is available
+                if (!davidVoice && voices.length > 0) {
+                    davidVoice = voices[0];
+                }
+            }
+            
+            // Initialize voices
+            speechSynthesis.onvoiceschanged = loadVoices;
+            loadVoices();
+            
+            // Highlight and speak word
+            function highlightAndSpeakWord(span, word) {
+                const now = Date.now();
+                if (now - lastSpokenTime < DEBOUNCE_TIME) return;
+                
+                lastSpokenTime = now;
+                
+                // Remove previous highlight
+                if (currentHighlight) {
+                    currentHighlight.classList.remove('active');
+                    currentHighlight.classList.remove('word-span-tapped');
+                }
+                
+                // Highlight current word
+                span.classList.add('active');
+                span.classList.add('word-span-tapped');
+                currentHighlight = span;
+                
+                // Check if word contains a period
+                if (word.includes('.')) {
+                    changeImage();
+                }
+                
+                // Speak the word
+                speakWord(word.trim());
+            }
+            
+            // Create word spans for highlighting
+            function createWordSpans_All(text) {
+                textContainer.innerHTML = '';
+
+                const words = text.split(/(\s+)/); // Split by whitespace but keep the spaces
+                wordSpans = [];
+
+                words.forEach((word, index) => {
+                    const span = document.createElement('span');
+                    span.className = 'word-span';
+                    span.textContent = word;
+                    wordSpans.push(span);
+                    textContainer.appendChild(span);
+                });
+            }
+            
+            // Create word spans for highlighting
+            function createWordSpans(text) {
+                displayText.innerHTML = '';
+                
+                // Split text into words and spaces while preserving the original structure
+                const words = text.split(/([^\s]+|\s+)/).filter(word => word.length > 0);
+                wordSpans = [];
+                
+                const fragment = document.createDocumentFragment();
+                
+                words.forEach((word, index) => {
+                    const span = document.createElement('span');
+                    span.className = 'word-span';
+                    span.textContent = word;
+                    span.dataset.word = word.trim();
+                    span.dataset.index = index;
+                    
+                    // Add mouse events for desktop
+                    span.addEventListener('mouseover', debounce(function () {
+                        if (!isReadingAll) {
+                            highlightAndSpeakWord(this, this.dataset.word);
+                        }
+                    }, DEBOUNCE_TIME));
+                   
+                    
+                    // Add click event for translation and feedback
+                    span.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const word = this.dataset.word;
+                        
+                        // Toggle tapped state
+                        this.classList.toggle('word-span-tapped');
+                        
+                        if (word && word.trim() !== '') {
+                            translateWord(word);
+                        }
+                    });
+                    
+                    wordSpans.push(span);
+                    fragment.appendChild(span);
+                });
+                
+                displayText.appendChild(fragment);
+            }
+            
+            // Function to speak a single word
+            function speakWord(word) {
+                if (!word || word.trim() === '') return;
+                
+                // Cancel any ongoing speech
+                speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(word);
+                
+                // Set Microsoft David voice
+                if (davidVoice) {
+                    utterance.voice = davidVoice;
+                }
+                
+                // Set fixed speech properties at 80% speed
+                utterance.rate = 0.7; // Changed from 1 to 0.8 (80% speed)
+                utterance.pitch = 1;
+                utterance.volume = 1;
+                
+                // Clear highlight when speech ends
+                utterance.onend = function() {
+                    if (currentHighlight && !isReadingAll) {
+                        currentHighlight.classList.remove('active');
+                        currentHighlight.classList.remove('word-span-tapped');
+                        currentHighlight = null;
+                    }
+                };
+              
+                speechSynthesis.speak(utterance);
+            }
+
+            function readAllText() {
+                if (textBox.value.trim() === '') {
+                    alert('Please enter some text first!');
+                    return;
+                }
+                
+                // Reset everything to initial state
+                speechSynthesis.cancel();
+                isReadingAll = false;
+                isPaused = false;
+                currentWordIndex = 0;
+                pauseWordIndex = 0;
+                
+                // Reset image to first image
+                currentImageIndex = 0;
+                headerImage.src = IMAGE_URLS[currentImageIndex];
+                
+                // Clear any previous highlights
+                wordSpans.forEach(span => {
+                    span.classList.remove('highlight');
+                    span.classList.remove('active');
+                    span.classList.remove('word-span-tapped');
+                });
+                
+                // Create new word spans (reset highlighting)
+                createWordSpans(textBox.value);
+                
+                isReadingAll = true;
+                currentWordIndex = 0;
+                isPaused = false;
+                pauseWordIndex = 0;
+                
+                // Show the stop button
+                stopResumeBtn.style.display = 'inline-block';
+                stopResumeBtn.textContent = 'Stop Reading';
+                stopResumeBtn.classList.remove('resume');
+                
+                // Cancel any ongoing speech
+                speechSynthesis.cancel();
+                
+                // Start reading process
+                currentUtterance = new SpeechSynthesisUtterance(textBox.value);
+
+                // Set Microsoft David voice
+                if (davidVoice) {
+                    currentUtterance.voice = davidVoice;
+                }
+
+                // Set speech rate to 80% speed
+                currentUtterance.rate = 0.7;
+
+                // Handle word boundaries for highlighting
+                currentUtterance.onboundary = function (event) {
+                    if (event.name === 'word') {
+                        // Calculate which word we're on based on the character index
+                        let charCount = 0;
+                        currentWordIndex = 0;
+                       
+                        for (let i = 0; i < wordSpans.length; i++) {
+                            charCount += wordSpans[i].textContent.length;
+                            if (charCount > event.charIndex) {
+                                currentWordIndex = i;
+                                break;
+                            }
+                        }
+                        
+                        // Check if the current word contains a period
+                        if (wordSpans[currentWordIndex].textContent.includes('.')) {
+                            changeImage();
+                        }
+                        
+                        highlightWord(currentWordIndex);
+                    }
+                };
+
+                // Reset highlighting when speech ends
+                currentUtterance.onend = function () {
+                    highlightWord(-1); // Remove all highlights
+                    isReadingAll = false;
+                    stopResumeBtn.style.display = 'none';
+                };
+
+                // Speak the text
+                speechSynthesis.speak(currentUtterance);
+            }
+
+            // Highlight the current word
+            function highlightWord(index) {
+                // Reset all words to default
+                wordSpans.forEach(span => {
+                    span.classList.remove('highlight');
+                    span.classList.remove('active');
+                    span.classList.remove('word-span-tapped');
+                });
+
+                // Highlight current word if it exists
+                if (index >= 0 && index < wordSpans.length) {
+                    wordSpans[index].classList.add('highlight');
+                    wordSpans[index].classList.add('active');
+                    wordSpans[index].classList.add('word-span-tapped');
+                    
+                    if (wordSpans[index - 1]) {
+                        wordSpans[index - 1].classList.remove('active');
+                        wordSpans[index - 1].classList.remove('word-span-tapped');
+                    }
+                    
+                    // Scroll to the word if it's not visible
+                    wordSpans[index].scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'nearest'
+                    });
+                }
+            }
+
+            // Function to stop or resume reading
+            function toggleStopResume() {
+                if (isPaused) {
+                    // Resume reading
+                    isPaused = false;
+                    stopResumeBtn.textContent = 'Stop Reading';
+                    stopResumeBtn.classList.remove('resume');
+                    
+                    // Get the remaining text from the pause position
+                    let remainingText = '';
+                    for (let i = pauseWordIndex; i < wordSpans.length; i++) {
+                        remainingText += wordSpans[i].textContent;
+                    }
+                    
+                    // Create a new utterance for the remaining text
+                    currentUtterance = new SpeechSynthesisUtterance(remainingText);
+                    
+                    if (davidVoice) {
+                        currentUtterance.voice = davidVoice;
+                    }
+                    
+                    currentUtterance.rate = 0.7;
+                    
+                    // Update boundary handling for the new utterance
+                    currentUtterance.onboundary = function(event) {
+                        if (event.name === 'word') {
+                            // Calculate the actual word index in the full text
+                            currentWordIndex = pauseWordIndex;
+                            
+                            // Find the current word based on character position
+                            let charCount = 0;
+                            for (let i = pauseWordIndex; i < wordSpans.length; i++) {
+                                charCount += wordSpans[i].textContent.length;
+                                if (charCount > event.charIndex) {
+                                    currentWordIndex = i;
+                                    break;
+                                }
+                            }
+                            
+                            if (wordSpans[currentWordIndex].textContent.includes('.')) {
+                                changeImage();
+                            }
+                            
+                            highlightWord(currentWordIndex);
+                        }
+                    };
+                    
+                    currentUtterance.onend = function() {
+                        highlightWord(-1);
+                        isReadingAll = false;
+                        stopResumeBtn.style.display = 'none';
+                    };
+                    
+                    speechSynthesis.speak(currentUtterance);
+                } else {
+                    // Stop reading
+                    isPaused = true;
+                    stopResumeBtn.textContent = 'Resume Reading';
+                    stopResumeBtn.classList.add('resume');
+                    
+                    // Save the current word index
+                    pauseWordIndex = currentWordIndex;
+                    
+                    // Cancel current speech
+                    speechSynthesis.cancel();
+                }
+            }
+            
+            // Function to translate a word using MyMemory API
+            function translateWord(word) {
+                // Check if the word contains letters (to avoid translating punctuation or numbers)
+                if (!/[a-zA-Z]/.test(word)) {
+                    addTranslation(word, "Not translatable (no letters)");
+                    return;
+                }
+                
+                // Call MyMemory API
+                fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|th`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.responseData && data.responseData.translatedText) {
+                            addTranslation(word, data.responseData.translatedText);
+                        } else {
+                            addTranslation(word, "Translation not found");
+                        }
+                    })
+                    .catch(error => {
+                        addTranslation(word, "Error fetching translation");
+                        console.error("Translation error:", error);
+                    });
+            }
+            
+            // Function to add translation to the translation box
+            function addTranslation(original, translation) {
+                const entry = document.createElement('div');
+                entry.className = 'translation-entry';
+                entry.innerHTML = `
+                    <span class="translation-original">${original}:</span>
+                    <span class="translation-result">${translation}</span>
+                `;
+                translationBox.appendChild(entry);
+                
+                // Scroll to bottom
+                translationBox.scrollTop = translationBox.scrollHeight;
+            }
+            
+            // Convert button click handler
+            convertBtn.addEventListener('click', function() {
+                if (textBox.value.trim() === '') {
+                    alert('Please enter some text first!');
+                    return;
+                }
+                
+                // Clear previous translations
+                translationBox.innerHTML = '';
+                
+                // Create word spans for highlighting
+                createWordSpans(textBox.value);
+                
+                // Reset to first image when converting new text
+                currentImageIndex = 0;
+                headerImage.src = IMAGE_URLS[currentImageIndex];
+            });
+            
+            // Read All button click handler
+            readAllBtn.addEventListener('click', function() {
+                readAllText();
+            });
+            
+            // Stop/Resume button click handler
+            stopResumeBtn.addEventListener('click', function() {
+                toggleStopResume();
+            });
+            
+            // Stop reading when the page is unloaded
+            window.addEventListener('beforeunload', function() {
+                isReadingAll = false;
+                speechSynthesis.cancel();
+            });
+            
+            // Initialize the application
+            init();
+        });
+    </script>
+</body>
+</html>
